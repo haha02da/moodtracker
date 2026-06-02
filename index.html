@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>기분 트래커</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root {
+  --mood-bg-a: #FDE8E8;
+  --mood-bg-b: #FEF3C7;
+  --surface: rgba(255,255,255,0.72);
+  --surface2: rgba(255,255,255,0.55);
+  --surface3: rgba(255,255,255,0.38);
+  --glass-border: rgba(255,255,255,0.6);
+  --glass-border2: rgba(255,255,255,0.4);
+  --text: #2D2018;
+  --text2: #6B5B4E;
+  --text3: #A8967E;
+  --border: rgba(0,0,0,0.07);
+  --border2: rgba(0,0,0,0.12);
+  --r: 20px;
+  --r-sm: 12px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.08);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,0.12);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: var(--text);
+  background: var(--mood-bg-a);
+  padding-bottom: 5rem;
+  transition: background 1.2s ease;
+}
+
+/* ANIMATED BLOBS */
+.blob-container {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 0;
+  overflow: hidden;
+}
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.55;
+  transition: background 1.5s ease, transform 0.8s ease;
+  animation: blobFloat 8s ease-in-out infinite;
+}
+.blob1 { width: 500px; height: 500px; top: -150px; left: -100px; }
+.blob2 { width: 400px; height: 400px; bottom: -100px; right: -80px; animation-delay: -3s; }
+.blob3 { width: 300px; height: 300px; top: 40%; left: 40%; animation-delay: -5s; }
+@keyframes blobFloat {
+  0%,100% { transform: translate(0,0) scale(1); }
+  33% { transform: translate(20px,-30px) scale(1.04); }
+  66% { transform: translate(-15px,20px) scale(0.97); }
+}
+
+/* GLASS PANEL */
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+}
+
+/* HEADER */
+.header {
+  position: sticky; top: 0; z-index: 60;
+  background: rgba(255,255,255,0.75);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 1.25rem; height: 54px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.logo {
+  font-family: 'Lora', serif;
+  font-size: 1.2rem; font-weight: 600;
+  color: var(--text); display: flex; align-items: center; gap: 8px;
+}
+.logo-heart {
+  width: 26px; height: 26px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  background: linear-gradient(135deg, #FFB3BA, #FFDDA1);
+  transition: background 1.2s ease;
+}
+.header-clock { font-size: 12px; color: var(--text3); }
+
+/* TABS */
+.tabs {
+  display: flex; background: rgba(255,255,255,0.7);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 1.25rem; position: sticky; top: 54px; z-index: 55;
+}
+.tab {
+  padding: 11px 14px; border: none; background: none;
+  font-family: 'Noto Sans KR', sans-serif; font-size: 13px;
+  color: var(--text3); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.18s;
+}
+.tab.active { color: var(--text); border-bottom-color: var(--text); }
+.tab:hover:not(.active) { color: var(--text2); }
+
+/* CONTENT */
+.content { max-width: 680px; margin: 0 auto; padding: 1.5rem 1.25rem; position: relative; z-index: 1; }
+
+/* MOOD WHEEL */
+.mood-wheel-section {
+  margin-bottom: 1.5rem;
+}
+.wheel-card {
+  padding: 2rem 1.5rem 1.5rem;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.wheel-label {
+  font-family: 'Lora', serif;
+  font-size: 1.4rem; font-weight: 400;
+  color: var(--text); margin-bottom: 0.5rem;
+  font-style: italic;
+}
+.wheel-sub { font-size: 13px; color: var(--text2); margin-bottom: 1.5rem; }
+
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px; margin-bottom: 1.5rem;
+}
+.mood-btn {
+  aspect-ratio: 1;
+  border-radius: 16px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 4px;
+  transition: all 0.2s cubic-bezier(.34,1.56,.64,1);
+  background: var(--surface2);
+  backdrop-filter: blur(10px);
+}
+.mood-btn:hover { transform: scale(1.08); border-color: rgba(0,0,0,0.15); }
+.mood-btn.selected {
+  border-color: rgba(0,0,0,0.3);
+  transform: scale(1.12);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+}
+.mood-btn .mi { font-size: 26px; line-height: 1; }
+.mood-btn .ml { font-size: 10px; color: var(--text2); font-weight: 500; }
+
+/* STRESS DIAL */
+.stress-section { margin-bottom: 1.5rem; }
+.stress-card { padding: 1.25rem 1.5rem; }
+.stress-label {
+  font-family: 'Lora', serif; font-size: 1rem; font-weight: 600;
+  color: var(--text); margin-bottom: 1rem;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.stress-val-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 20px;
+  font-family: 'Lora', serif; font-size: 1rem;
+  background: var(--surface2); border: 1px solid var(--border);
+  transition: background 0.3s;
+}
+.stress-slider-wrap { position: relative; padding: 0 4px; }
+input[type=range] {
+  width: 100%; height: 8px;
+  -webkit-appearance: none; appearance: none;
+  border-radius: 4px; outline: none; cursor: pointer;
+  background: rgba(0,0,0,0.08);
+  margin-bottom: 8px;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: white;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  border: 2.5px solid rgba(0,0,0,0.15);
+  cursor: pointer; transition: transform 0.15s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.stress-ticks {
+  display: flex; justify-content: space-between;
+  font-size: 10px; color: var(--text3);
+}
+
+/* EMOTION TAGS */
+.emo-section { margin-bottom: 1.5rem; }
+.emo-card { padding: 1.25rem 1.5rem; }
+.emo-title {
+  font-family: 'Lora', serif; font-size: 1rem; font-weight: 600;
+  color: var(--text); margin-bottom: 12px;
+}
+.emo-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.emo-tag {
+  padding: 6px 12px; border-radius: 20px;
+  border: 1.5px solid var(--border2);
+  background: var(--surface2);
+  font-size: 12px; color: var(--text2);
+  cursor: pointer; transition: all 0.18s;
+  user-select: none; display: flex; align-items: center; gap: 5px;
+}
+.emo-tag:hover { border-color: rgba(0,0,0,0.2); color: var(--text); }
+.emo-tag.sel {
+  background: rgba(0,0,0,0.08);
+  border-color: rgba(0,0,0,0.25);
+  color: var(--text);
+  font-weight: 500;
+}
+.emo-custom-row { display: flex; gap: 8px; margin-top: 8px; }
+.emo-custom-row input {
+  flex: 1; height: 36px; padding: 0 12px;
+  border: 1.5px solid var(--border2); border-radius: var(--r-sm);
+  font-family: 'Noto Sans KR', sans-serif; font-size: 13px;
+  color: var(--text); background: var(--surface2);
+  backdrop-filter: blur(8px); outline: none;
+}
+.emo-custom-row input::placeholder { color: var(--text3); }
+.emo-custom-row input:focus { border-color: rgba(0,0,0,0.25); }
+.emo-custom-row button {
+  height: 36px; padding: 0 14px; border-radius: var(--r-sm);
+  border: 1.5px solid var(--border2); background: var(--surface2);
+  font-family: 'Noto Sans KR', sans-serif; font-size: 12px;
+  color: var(--text2); cursor: pointer; transition: all 0.15s;
+  backdrop-filter: blur(8px);
+}
+.emo-custom-row button:hover { background: rgba(0,0,0,0.08); color: var(--text); }
+
+/* ACTIVITIES */
+.act-section { margin-bottom: 1.5rem; }
+.act-card { padding: 1.25rem 1.5rem; }
+.act-title {
+  font-family: 'Lora', serif; font-size: 1rem; font-weight: 600;
+  color: var(--text); margin-bottom: 12px;
+}
+.act-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+}
+.act-chip {
+  padding: 8px 10px; border-radius: var(--r-sm);
+  border: 1.5px solid var(--border); background: var(--surface2);
+  font-size: 12px; color: var(--text2);
+  cursor: pointer; transition: all 0.18s;
+  display: flex; align-items: center; gap: 6px;
+  user-select: none; backdrop-filter: blur(8px);
+}
+.act-chip:hover { border-color: var(--border2); color: var(--text); }
+.act-chip.sel {
+  background: rgba(0,0,0,0.07); border-color: rgba(0,0,0,0.2); color: var(--text);
+}
+.act-chip .aci { font-size: 14px; }
+
+/* NOTE */
+.note-section { margin-bottom: 1.5rem; }
+.note-card { padding: 1.25rem 1.5rem; }
+.note-title {
+  font-family: 'Lora', serif; font-size: 1rem; font-weight: 600;
+  color: var(--text); margin-bottom: 10px;
+}
+.note-card textarea {
+  width: 100%; background: var(--surface2);
+  border: 1.5px solid var(--border); border-radius: var(--r-sm);
+  padding: 12px; font-family: 'Lora', serif; font-size: 14px;
+  font-style: italic; color: var(--text); line-height: 1.7;
+  resize: vertical; min-height: 90px; outline: none;
+  backdrop-filter: blur(8px);
+}
+.note-card textarea::placeholder { color: var(--text3); }
+.note-card textarea:focus { border-color: rgba(0,0,0,0.22); }
+
+/* SAVE BUTTON */
+.save-btn {
+  width: 100%; height: 50px;
+  border-radius: var(--r-sm); border: none;
+  background: rgba(0,0,0,0.75);
+  color: white; font-family: 'Lora', serif;
+  font-size: 1rem; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+  letter-spacing: 0.03em;
+  backdrop-filter: blur(8px);
+}
+.save-btn:hover { background: rgba(0,0,0,0.85); transform: translateY(-1px); }
+.save-btn:active { transform: scale(0.99); }
+
+/* ENTRY CARDS */
+.entry-card {
+  margin-bottom: 10px; overflow: hidden;
+  animation: fadeUp 0.3s ease;
+  transition: box-shadow 0.2s;
+}
+.entry-card:hover { box-shadow: var(--shadow-lg); }
+@keyframes fadeUp { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+.entry-body {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 1rem 1.1rem;
+}
+.entry-emoji-wrap {
+  width: 48px; height: 48px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; flex-shrink: 0;
+  border: 1px solid var(--glass-border);
+}
+.entry-main { flex: 1; min-width: 0; }
+.entry-date { font-size: 11px; color: var(--text3); margin-bottom: 3px; }
+.entry-mood-name {
+  font-family: 'Lora', serif; font-size: 1rem; font-weight: 600;
+  color: var(--text); margin-bottom: 5px;
+}
+.entry-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.entry-tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 20px;
+  background: rgba(0,0,0,0.06); color: var(--text2);
+  border: 1px solid var(--border);
+}
+.entry-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.stress-pill {
+  padding: 4px 10px; border-radius: 20px;
+  font-size: 12px; font-weight: 500;
+  border: 1px solid rgba(0,0,0,0.12);
+  background: rgba(0,0,0,0.05);
+}
+.del-btn {
+  width: 26px; height: 26px; border-radius: 6px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text3); cursor: pointer; font-size: 12px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s;
+}
+.del-btn:hover { background: rgba(200,50,50,0.1); color: #C43232; }
+.entry-note {
+  padding: 8px 1.1rem; border-top: 1px solid var(--border);
+  font-size: 12.5px; color: var(--text2);
+  font-family: 'Lora', serif; font-style: italic; line-height: 1.6;
+}
+
+/* STATS */
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px; margin-bottom: 1rem;
+}
+.stat-card {
+  padding: 14px; text-align: center;
+}
+.stat-val {
+  font-family: 'Lora', serif; font-size: 1.8rem; font-weight: 600;
+  line-height: 1; margin-bottom: 4px;
+}
+.stat-lbl { font-size: 11px; color: var(--text2); }
+
+/* MOOD HEATMAP */
+.heatmap-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.heat-cell {
+  aspect-ratio: 1; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; color: rgba(0,0,0,0.35);
+  border: 1px solid rgba(0,0,0,0.06);
+  transition: transform 0.15s;
+}
+.heat-cell.has-data { cursor: pointer; }
+.heat-cell.has-data:hover { transform: scale(1.1); }
+
+/* CHART */
+.chart-card { padding: 16px; margin-bottom: 12px; }
+.chart-title {
+  font-family: 'Lora', serif; font-size: 1rem; font-weight: 600;
+  color: var(--text); margin-bottom: 14px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.chart-title span { font-size: 11px; color: var(--text3); font-family: 'Noto Sans KR'; font-weight: 400; }
+
+/* INSIGHT */
+.insight-card { padding: 16px; margin-bottom: 12px; }
+.insight-icon { font-size: 22px; margin-bottom: 8px; }
+.insight-title {
+  font-family: 'Lora', serif; font-size: 0.95rem; font-weight: 600;
+  color: var(--text); margin-bottom: 6px;
+}
+.insight-text { font-size: 13px; color: var(--text2); line-height: 1.7; }
+
+/* CALENDAR */
+.cal-card { padding: 16px; margin-bottom: 12px; }
+.cal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px;
+}
+.cal-title {
+  font-family: 'Lora', serif; font-size: 1rem; font-weight: 600; color: var(--text);
+}
+.cal-nav {
+  width: 28px; height: 28px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface2);
+  backdrop-filter: blur(8px); color: var(--text2);
+  cursor: pointer; font-size: 14px;
+  display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+}
+.cal-nav:hover { background: rgba(0,0,0,0.08); color: var(--text); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-cell {
+  aspect-ratio: 1; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; color: var(--text3);
+}
+.cal-cell.hd { font-size: 9px; }
+.cal-cell.has-data { cursor: pointer; font-size: 16px; transition: transform 0.15s; }
+.cal-cell.has-data:hover { transform: scale(1.15); }
+.cal-cell.today { border: 1px solid rgba(0,0,0,0.2); font-weight: 500; color: var(--text); }
+
+/* BOTTOM NAV */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(255,255,255,0.85);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  display: flex; padding: 8px 0 max(8px,env(safe-area-inset-bottom)); z-index: 60;
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  cursor: pointer; border: none; background: none; padding: 4px; transition: all 0.15s;
+}
+.nav-item .ni { font-size: 18px; opacity: 0.35; transition: opacity 0.15s; }
+.nav-item .nl { font-size: 10px; color: var(--text3); transition: color 0.15s; font-family: 'Noto Sans KR'; }
+.nav-item.active .ni { opacity: 1; }
+.nav-item.active .nl { color: var(--text); }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 80px; left: 50%;
+  transform: translateX(-50%) translateY(12px);
+  background: rgba(0,0,0,0.78); color: white;
+  padding: 9px 18px; border-radius: 20px; font-size: 13px;
+  z-index: 200; opacity: 0; transition: all 0.25s ease;
+  white-space: nowrap; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* EMPTY */
+.empty { text-align: center; padding: 3rem 1rem; color: var(--text3); }
+.empty-icon { font-size: 2.5rem; opacity: 0.3; margin-bottom: 12px; }
+.empty-title { font-family: 'Lora', serif; font-size: 1.1rem; color: var(--text2); margin-bottom: 4px; }
+.empty-sub { font-size: 12px; }
+
+.sec {
+  font-size: 10px; font-weight: 500; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--text3);
+  margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+}
+.sec::after { content: ''; flex: 1; height: 1px; background: var(--border2); }
+</style>
+</head>
+<body>
+
+<!-- BLOBS -->
+<div class="blob-container">
+  <div class="blob blob1" id="blob1"></div>
+  <div class="blob blob2" id="blob2"></div>
+  <div class="blob blob3" id="blob3"></div>
+</div>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-heart" id="logoHeart">💛</div>
+    Haru
+  </div>
+  <div class="header-clock" id="clock"></div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPanel('log',this)">기록</button>
+  <button class="tab" onclick="showPanel('history',this)">히스토리</button>
+  <button class="tab" onclick="showPanel('analysis',this)">분석</button>
+  <button class="tab" onclick="showPanel('calendar',this)">캘린더</button>
+</div>
+
+<!-- PANELS -->
+<div id="panel-log">
+  <div class="content">
+
+    <!-- MOOD WHEEL -->
+    <div class="mood-wheel-section">
+      <div class="glass wheel-card">
+        <div class="wheel-label" id="wheelLabel">오늘 기분은 어떤가요?</div>
+        <div class="wheel-sub" id="wheelSub">감정을 선택해주세요</div>
+        <div class="mood-grid" id="moodGrid"></div>
+      </div>
+    </div>
+
+    <!-- STRESS -->
+    <div class="stress-section">
+      <div class="glass stress-card">
+        <div class="stress-label">
+          스트레스 수준
+          <div class="stress-val-badge" id="stressBadge">5 — 보통</div>
+        </div>
+        <div class="stress-slider-wrap">
+          <input type="range" min="1" max="10" value="5" id="stressSlider" oninput="updateStress()">
+          <div class="stress-ticks">
+            <span>1 매우 낮음</span><span>5</span><span>10 매우 높음</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- EMOTIONS -->
+    <div class="emo-section">
+      <div class="glass emo-card">
+        <div class="emo-title">세부 감정</div>
+        <div class="emo-grid" id="emoGrid"></div>
+        <div class="emo-custom-row">
+          <input type="text" id="customEmoInput" placeholder="직접 입력..." maxlength="12">
+          <button onclick="addCustomEmo()">추가</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVITIES -->
+    <div class="act-section">
+      <div class="glass act-card">
+        <div class="act-title">오늘 한 활동</div>
+        <div class="act-grid" id="actGrid"></div>
+      </div>
+    </div>
+
+    <!-- NOTE -->
+    <div class="note-section">
+      <div class="glass note-card">
+        <div class="note-title">오늘의 한 줄</div>
+        <textarea id="noteField" placeholder="지금 이 순간의 생각을 자유롭게 적어보세요..."></textarea>
+      </div>
+    </div>
+
+    <button class="save-btn" onclick="saveEntry()">✦ 기록 저장</button>
+  </div>
+</div>
+
+<div id="panel-history" style="display:none">
+  <div class="content">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="sec" style="margin:0;flex:1">전체 기록</div>
+      <button onclick="if(confirm('모든 기록을 삭제할까요?')){entries=[];save();renderAll()}"
+        style="font-size:12px;padding:6px 12px;border-radius:8px;border:1px solid var(--border2);
+        background:var(--surface2);cursor:pointer;color:var(--text2);backdrop-filter:blur(8px)">
+        전체 삭제
+      </button>
+    </div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<div id="panel-analysis" style="display:none">
+  <div class="content" id="analysisContent"></div>
+</div>
+
+<div id="panel-calendar" style="display:none">
+  <div class="content">
+    <div class="glass cal-card">
+      <div class="cal-header">
+        <div class="cal-title" id="calTitle"></div>
+        <div style="display:flex;gap:6px">
+          <button class="cal-nav" onclick="changeMonth(-1)">‹</button>
+          <button class="cal-nav" onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+    <div id="calDetail"></div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="showPanel('log',null,this)">
+    <span class="ni">✍️</span><span class="nl">기록</span>
+  </button>
+  <button class="nav-item" onclick="showPanel('history',null,this)">
+    <span class="ni">📖</span><span class="nl">히스토리</span>
+  </button>
+  <button class="nav-item" onclick="showPanel('analysis',null,this)">
+    <span class="ni">🌈</span><span class="nl">분석</span>
+  </button>
+  <button class="nav-item" onclick="showPanel('calendar',null,this)">
+    <span class="ni">🗓️</span><span class="nl">캘린더</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ──────────────────────────────────────────────────────────
+// DATA CONSTANTS
+// ──────────────────────────────────────────────────────────
+const MOODS = [
+  { id:'ecstatic', label:'최고야', emoji:'🤩', valence:5,
+    colors:['#FFE066','#FFD700','#FFF0A0'], blobs:['#FFE566','#FFB347','#FFF2CC'] },
+  { id:'happy',    label:'기뻐요', emoji:'😊', valence:4,
+    colors:['#A8E6CF','#88D8B0','#DFFFD8'], blobs:['#A8E6CF','#56C596','#C8F5E0'] },
+  { id:'calm',     label:'평온해', emoji:'😌', valence:3.5,
+    colors:['#B5D5F5','#7EC8E3','#DFF0FF'], blobs:['#B5D5F5','#74B9E8','#D8EDFF'] },
+  { id:'content',  label:'괜찮아', emoji:'🙂', valence:3,
+    colors:['#D4E8C2','#C5D9A4','#EAF5D8'], blobs:['#C5E8A8','#9DC86B','#E0F5C0'] },
+  { id:'neutral',  label:'그냥요', emoji:'😐', valence:2.5,
+    colors:['#E8E0D5','#D4C8BB','#F5F0EA'], blobs:['#D8D0C8','#C4B8A8','#EDE8E0'] },
+  { id:'tired',    label:'피곤해', emoji:'😴', valence:2,
+    colors:['#C8C8E8','#B0B0D8','#E0E0F5'], blobs:['#C0B8E0','#9090C8','#DCDCF5'] },
+  { id:'anxious',  label:'불안해', emoji:'😰', valence:1.5,
+    colors:['#F5D5B5','#F0C090','#FFF0DA'], blobs:['#F5C88A','#E8A850','#FFE8C0'] },
+  { id:'sad',      label:'슬퍼요', emoji:'😢', valence:1.2,
+    colors:['#B8D0E8','#90B8D8','#D8EAF8'], blobs:['#90B8E0','#5890D0','#C8DEFF'] },
+  { id:'angry',    label:'화나요', emoji:'😠', valence:1,
+    colors:['#F5B8B8','#F09090','#FFE0E0'], blobs:['#F09090','#E06060','#FFD0D0'] },
+  { id:'awful',    label:'최악이야', emoji:'😩', valence:0.5,
+    colors:['#C8A8C8','#B090B0','#ECD8EC'], blobs:['#C090C0','#9060A0','#E0C0E0'] },
+];
+
+const EMOTIONS = [
+  '감사한','행복한','설레는','뿌듯한','여유로운','차분한','외로운',
+  '걱정되는','지친','짜증나는','억울한','무기력한','두려운','혼란스러운',
+  '그리운','아쉬운','기대되는','자신감있는',
+];
+
+const ACTIVITIES = [
+  {id:'exercise',label:'운동',icon:'🏃'},
+  {id:'work',label:'일/공부',icon:'💼'},
+  {id:'social',label:'만남',icon:'👥'},
+  {id:'nature',label:'자연',icon:'🌿'},
+  {id:'creative',label:'창작',icon:'🎨'},
+  {id:'reading',label:'독서',icon:'📚'},
+  {id:'music',label:'음악',icon:'🎵'},
+  {id:'cook',label:'요리',icon:'🍳'},
+  {id:'rest',label:'휴식',icon:'🛋️'},
+  {id:'travel',label:'여행',icon:'✈️'},
+  {id:'media',label:'영상',icon:'📺'},
+  {id:'meditation',label:'명상',icon:'🧘'},
+];
+
+const STRESS_LABELS = {
+  1:'매우 낮음', 2:'낮음', 3:'낮음', 4:'약간 낮음', 5:'보통',
+  6:'약간 높음', 7:'높음', 8:'높음', 9:'매우 높음', 10:'극심함'
+};
+
+let entries = JSON.parse(localStorage.getItem('haru_entries_v2') || '[]');
+let customEmos = JSON.parse(localStorage.getItem('haru_custom_emos') || '[]');
+let selectedMood = null;
+let selectedEmos = new Set();
+let selectedActs = new Set();
+let calMonth = new Date();
+let activePanel = 'log';
+let trendChartInst = null;
+let moodChartInst = null;
+
+function save() {
+  localStorage.setItem('haru_entries_v2', JSON.stringify(entries));
+  localStorage.setItem('haru_custom_emos', JSON.stringify(customEmos));
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2300);
+}
+
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('ko-KR', {year:'numeric', month:'long', day:'numeric', weekday:'short'});
+}
+
+function fmtTime(iso) {
+  return new Date(iso).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+}
+
+// ──────────────────────────────────────────────────────────
+// DYNAMIC THEMING
+// ──────────────────────────────────────────────────────────
+function applyMoodTheme(mood) {
+  if (!mood) return;
+  const [b1, b2, b3] = mood.blobs;
+  document.getElementById('blob1').style.background = b1;
+  document.getElementById('blob2').style.background = b2;
+  document.getElementById('blob3').style.background = b3;
+  document.getElementById('logoHeart').textContent = mood.emoji;
+  document.getElementById('logoHeart').style.background =
+    `linear-gradient(135deg, ${mood.colors[0]}, ${mood.colors[1]})`;
+}
+
+function resetTheme() {
+  document.getElementById('blob1').style.background = '#FFE566';
+  document.getElementById('blob2').style.background = '#B5D5F5';
+  document.getElementById('blob3').style.background = '#D4E8C2';
+  document.getElementById('logoHeart').textContent = '💛';
+  document.getElementById('logoHeart').style.background = 'linear-gradient(135deg,#FFB3BA,#FFDDA1)';
+}
+
+// ──────────────────────────────────────────────────────────
+// CLOCK
+// ──────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleDateString('ko-KR', {month:'short', day:'numeric'}) + ' ' +
+    now.toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'});
+}
+updateClock(); setInterval(updateClock, 30000);
+
+// ──────────────────────────────────────────────────────────
+// FORM INIT
+// ──────────────────────────────────────────────────────────
+function initMoodGrid() {
+  document.getElementById('moodGrid').innerHTML = MOODS.map(m => `
+    <div class="mood-btn ${selectedMood?.id===m.id?'selected':''}"
+      style="background:linear-gradient(135deg,${m.colors[0]}88,${m.colors[1]}55)"
+      onclick="selectMood('${m.id}')">
+      <div class="mi">${m.emoji}</div>
+      <div class="ml">${m.label}</div>
+    </div>`).join('');
+}
+
+function selectMood(id) {
+  selectedMood = MOODS.find(m => m.id === id);
+  initMoodGrid();
+  applyMoodTheme(selectedMood);
+  document.getElementById('wheelLabel').textContent = selectedMood.emoji + ' ' + selectedMood.label;
+  document.getElementById('wheelSub').textContent = `기분 점수: ${selectedMood.valence.toFixed(1)} / 5.0`;
+}
+
+function initEmoGrid() {
+  const all = [...EMOTIONS, ...customEmos];
+  document.getElementById('emoGrid').innerHTML = all.map(e => `
+    <div class="emo-tag ${selectedEmos.has(e)?'sel':''}"
+      onclick="toggleEmo('${e}',this)">
+      ${e}
+    </div>`).join('');
+}
+
+function toggleEmo(e, el) {
+  if (selectedEmos.has(e)) selectedEmos.delete(e);
+  else selectedEmos.add(e);
+  el.classList.toggle('sel', selectedEmos.has(e));
+}
+
+function addCustomEmo() {
+  const inp = document.getElementById('customEmoInput');
+  const val = inp.value.trim();
+  if (!val || customEmos.includes(val) || EMOTIONS.includes(val)) { toast('이미 있거나 빈 입력'); return; }
+  customEmos.push(val); save(); inp.value=''; initEmoGrid(); toast('감정 추가됨');
+}
+
+function initActGrid() {
+  document.getElementById('actGrid').innerHTML = ACTIVITIES.map(a => `
+    <div class="act-chip ${selectedActs.has(a.id)?'sel':''}" onclick="toggleAct('${a.id}',this)">
+      <span class="aci">${a.icon}</span>${a.label}
+    </div>`).join('');
+}
+
+function toggleAct(id, el) {
+  if (selectedActs.has(id)) selectedActs.delete(id);
+  else selectedActs.add(id);
+  el.classList.toggle('sel', selectedActs.has(id));
+}
+
+function updateStress() {
+  const v = document.getElementById('stressSlider').value;
+  const pct = (v-1)/9*100;
+  const hue = Math.round(120 - pct*1.2);
+  document.getElementById('stressSlider').style.background =
+    `linear-gradient(to right, hsl(${hue},70%,65%) ${pct}%, rgba(0,0,0,0.08) ${pct}%)`;
+  document.getElementById('stressBadge').textContent = `${v} — ${STRESS_LABELS[v]}`;
+}
+updateStress();
+
+function resetForm() {
+  selectedMood = null; selectedEmos.clear(); selectedActs.clear();
+  document.getElementById('stressSlider').value = 5; updateStress();
+  document.getElementById('noteField').value = '';
+  document.getElementById('wheelLabel').textContent = '오늘 기분은 어떤가요?';
+  document.getElementById('wheelSub').textContent = '감정을 선택해주세요';
+  initMoodGrid(); initEmoGrid(); initActGrid();
+  resetTheme();
+}
+
+// ──────────────────────────────────────────────────────────
+// SAVE
+// ──────────────────────────────────────────────────────────
+function saveEntry() {
+  if (!selectedMood) { toast('기분을 먼저 선택해주세요 💛'); return; }
+  const entry = {
+    id: Date.now().toString(36),
+    ts: new Date().toISOString(),
+    date: new Date().toISOString().slice(0,10),
+    mood: selectedMood.id,
+    stress: parseInt(document.getElementById('stressSlider').value),
+    emotions: [...selectedEmos],
+    activities: [...selectedActs],
+    note: document.getElementById('noteField').value.trim(),
+  };
+  entries.unshift(entry);
+  entries.sort((a,b) => b.ts.localeCompare(a.ts));
+  save(); resetForm(); renderAll();
+  toast('✦ 기록 저장됨');
+}
+
+// ──────────────────────────────────────────────────────────
+// ENTRY CARD RENDER
+// ──────────────────────────────────────────────────────────
+function renderCard(e, showDel=true) {
+  const mood = MOODS.find(m => m.id === e.mood) || MOODS[4];
+  const actLabels = e.activities.map(aid => {
+    const a = ACTIVITIES.find(x => x.id === aid);
+    return a ? `<span class="entry-tag">${a.icon} ${a.label}</span>` : '';
+  }).join('');
+  const stressColor = e.stress <= 3 ? '#6BAE78' : e.stress <= 6 ? '#E8A840' : '#E06060';
+  return `<div class="entry-card glass">
+    <div class="entry-body">
+      <div class="entry-emoji-wrap" style="background:linear-gradient(135deg,${mood.colors[0]}99,${mood.colors[1]}66)">
+        ${mood.emoji}
+      </div>
+      <div class="entry-main">
+        <div class="entry-date">${fmtDate(e.ts)} · ${fmtTime(e.ts)}</div>
+        <div class="entry-mood-name">${mood.label}</div>
+        <div class="entry-tags">
+          ${e.emotions.map(em=>`<span class="entry-tag">${em}</span>`).join('')}
+          ${actLabels}
+        </div>
+      </div>
+      <div class="entry-right">
+        <div class="stress-pill" style="color:${stressColor};border-color:${stressColor}44;background:${stressColor}12">
+          스트레스 ${e.stress}
+        </div>
+        ${showDel?`<button class="del-btn" onclick="delEntry('${e.id}')">✕</button>`:''}
+      </div>
+    </div>
+    ${e.note?`<div class="entry-note">"${e.note}"</div>`:''}
+  </div>`;
+}
+
+function delEntry(id) {
+  entries = entries.filter(e => e.id !== id);
+  save(); renderAll(); toast('기록 삭제됨');
+}
+
+// ──────────────────────────────────────────────────────────
+// RENDER PANELS
+// ──────────────────────────────────────────────────────────
+function renderRecent() {
+  const c = document.getElementById('recentList');
+  if (!c) return;
+}
+
+function renderHistory() {
+  const c = document.getElementById('historyList');
+  if (!entries.length) {
+    c.innerHTML = `<div class="empty"><div class="empty-icon">📖</div>
+      <div class="empty-title">기록이 없어요</div>
+      <div class="empty-sub">기록 탭에서 오늘의 기분을 남겨보세요</div></div>`;
+    return;
+  }
+  c.innerHTML = entries.map(e => renderCard(e)).join('');
+}
+
+function renderAnalysis() {
+  const c = document.getElementById('analysisContent');
+  if (entries.length < 2) {
+    c.innerHTML = `<div class="empty" style="margin-top:2rem">
+      <div class="empty-icon">🌈</div>
+      <div class="empty-title">분석 데이터 부족</div>
+      <div class="empty-sub">2개 이상의 기록이 필요합니다</div></div>`;
+    return;
+  }
+
+  const recent = entries.slice(0, 14);
+  const avgMood = recent.reduce((a,e) => a + (MOODS.find(m=>m.id===e.mood)?.valence||2.5), 0) / recent.length;
+  const avgStress = recent.reduce((a,e) => a + e.stress, 0) / recent.length;
+
+  // Mood frequency
+  const moodCount = {};
+  entries.forEach(e => { moodCount[e.mood] = (moodCount[e.mood]||0)+1; });
+  const topMood = Object.entries(moodCount).sort((a,b)=>b[1]-a[1])[0];
+  const topMoodObj = MOODS.find(m=>m.id===topMood?.[0]);
+
+  // Emotion frequency
+  const emoCount = {};
+  entries.forEach(e=>e.emotions.forEach(em=>{emoCount[em]=(emoCount[em]||0)+1}));
+  const topEmos = Object.entries(emoCount).sort((a,b)=>b[1]-a[1]).slice(0,6);
+
+  // Activity correlation
+  const actMoodMap = {};
+  entries.forEach(e => {
+    const v = MOODS.find(m=>m.id===e.mood)?.valence||2.5;
+    e.activities.forEach(aid => {
+      if (!actMoodMap[aid]) actMoodMap[aid] = [];
+      actMoodMap[aid].push(v);
+    });
+  });
+  const actAvg = Object.entries(actMoodMap).map(([id,vals])=>({
+    id, avg: vals.reduce((a,b)=>a+b,0)/vals.length, count: vals.length
+  })).filter(a=>a.count>=2).sort((a,b)=>b.avg-a.avg).slice(0,4);
+
+  // Insight
+  let insight = '';
+  if (avgStress > 6) insight = `최근 스트레스 수준이 평균 ${avgStress.toFixed(1)}으로 다소 높아요. 짧은 산책이나 깊은 호흡이 도움이 될 수 있습니다.`;
+  else if (avgMood < 2.5) insight = `최근 기분 점수가 ${avgMood.toFixed(1)}로 낮은 편이에요. 좋아하는 활동을 한 가지 찾아 의도적으로 시간을 내보세요.`;
+  else if (avgMood >= 4) insight = `기분 점수 평균이 ${avgMood.toFixed(1)}로 매우 좋아요! 지금의 긍정적인 루틴을 유지해보세요.`;
+  else insight = `전반적으로 안정된 감정 상태를 유지하고 있어요. 꾸준한 기록이 자기 이해를 높여줍니다.`;
+
+  // 14-day data
+  const days14 = [], labels14 = [], moodData14 = [], stressData14 = [];
+  for (let i=13; i>=0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i); d.setHours(0,0,0,0);
+    const k = d.toISOString().slice(0,10);
+    labels14.push(i===0?'오늘':(d.getMonth()+1)+'/'+(d.getDate()));
+    const dayEntries = entries.filter(e=>e.date===k);
+    if (dayEntries.length) {
+      const avgV = dayEntries.reduce((a,e)=>a+(MOODS.find(m=>m.id===e.mood)?.valence||2.5),0)/dayEntries.length;
+      const avgS = dayEntries.reduce((a,e)=>a+e.stress,0)/dayEntries.length;
+      moodData14.push(parseFloat(avgV.toFixed(2)));
+      stressData14.push(parseFloat(avgS.toFixed(1)));
+    } else { moodData14.push(null); stressData14.push(null); }
+  }
+
+  c.innerHTML = `
+    <div class="sec">14일 통계</div>
+    <div class="stats-grid">
+      <div class="glass stat-card">
+        <div class="stat-val">${avgMood.toFixed(1)}</div>
+        <div class="stat-lbl">평균 기분 점수</div>
+      </div>
+      <div class="glass stat-card">
+        <div class="stat-val" style="color:${avgStress>6?'#E06060':avgStress>4?'#E8A840':'#6BAE78'}">${avgStress.toFixed(1)}</div>
+        <div class="stat-lbl">평균 스트레스</div>
+      </div>
+      <div class="glass stat-card">
+        <div class="stat-val">${topMoodObj?topMoodObj.emoji:'—'}</div>
+        <div class="stat-lbl">가장 많은 기분</div>
+      </div>
+      <div class="glass stat-card">
+        <div class="stat-val">${entries.length}</div>
+        <div class="stat-lbl">총 기록 수</div>
+      </div>
+    </div>
+
+    <div class="sec">기분 & 스트레스 추이</div>
+    <div class="glass chart-card">
+      <div class="chart-title">감정 변화 <span>최근 14일</span></div>
+      <div style="position:relative;height:160px"><canvas id="trendChart"></canvas></div>
+    </div>
+
+    <div class="sec">자주 느끼는 감정</div>
+    <div class="glass chart-card">
+      <div class="chart-title">감정 빈도 <span>전체 기간</span></div>
+      ${topEmos.length ? topEmos.map(([em,cnt])=>`
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <span style="font-size:13px;color:var(--text2);flex:1">${em}</span>
+          <div style="width:80px;height:5px;background:rgba(0,0,0,0.08);border-radius:3px;overflow:hidden">
+            <div style="width:${Math.round(cnt/entries.length*100)}%;height:100%;background:rgba(0,0,0,0.25);border-radius:3px"></div>
+          </div>
+          <span style="font-size:11px;color:var(--text3);width:20px;text-align:right">${cnt}</span>
+        </div>`).join('') : '<div style="color:var(--text3);font-size:13px">감정 기록 없음</div>'}
+    </div>
+
+    ${actAvg.length ? `
+    <div class="sec">활동별 기분 연관성</div>
+    <div class="glass chart-card">
+      <div class="chart-title">활동 & 기분 <span>평균 2회 이상</span></div>
+      ${actAvg.map(a=>{
+        const act = ACTIVITIES.find(x=>x.id===a.id);
+        if(!act)return'';
+        const color = a.avg>=3.5?'#6BAE78':a.avg>=2.5?'#E8A840':'#E06060';
+        return`<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+          <span style="font-size:14px">${act.icon}</span>
+          <span style="font-size:13px;color:var(--text2);flex:1">${act.label}</span>
+          <span style="font-size:12px;color:${color};font-weight:500">${a.avg.toFixed(1)} ★</span>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    <div class="sec">인사이트</div>
+    <div class="glass insight-card">
+      <div class="insight-icon">💡</div>
+      <div class="insight-title">오늘의 분석</div>
+      <div class="insight-text">${insight}</div>
+    </div>
+  `;
+
+  // Render chart
+  const tEl = document.getElementById('trendChart');
+  if (tEl) {
+    if (trendChartInst) trendChartInst.destroy();
+    trendChartInst = new Chart(tEl, {
+      type:'line',
+      data:{
+        labels:labels14,
+        datasets:[
+          {label:'기분',data:moodData14,
+            borderColor:'rgba(100,180,120,0.9)',backgroundColor:'rgba(100,180,120,0.06)',
+            tension:0.4,pointRadius:4,pointHoverRadius:6,spanGaps:true,fill:true,
+            yAxisID:'y'},
+          {label:'스트레스',data:stressData14,
+            borderColor:'rgba(220,100,80,0.8)',backgroundColor:'rgba(220,100,80,0.04)',
+            tension:0.4,pointRadius:4,pointHoverRadius:6,spanGaps:true,fill:false,
+            yAxisID:'y2'},
+        ]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{
+          legend:{labels:{color:'#6B5B4E',font:{size:11},boxWidth:10,padding:14}},
+          tooltip:{backgroundColor:'rgba(255,255,255,0.92)',titleColor:'#2D2018',
+            bodyColor:'#6B5B4E',borderColor:'rgba(0,0,0,0.1)',borderWidth:1}
+        },
+        scales:{
+          x:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{color:'#A8967E',font:{size:10}}},
+          y:{min:0,max:5,grid:{color:'rgba(0,0,0,0.04)'},
+            ticks:{color:'#A8967E',font:{size:10},callback:v=>v+'점'},position:'left'},
+          y2:{min:0,max:10,grid:{display:false},
+            ticks:{color:'rgba(220,100,80,0.7)',font:{size:10},callback:v=>v},position:'right'},
+        }
+      }
+    });
+  }
+}
+
+// ──────────────────────────────────────────────────────────
+// CALENDAR
+// ──────────────────────────────────────────────────────────
+function renderCalendar() {
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  document.getElementById('calTitle').textContent = `${y}년 ${m+1}월`;
+  const first = new Date(y,m,1), last = new Date(y,m+1,0);
+  const todayStr = new Date().toISOString().slice(0,10);
+
+  let html = ['일','월','화','수','목','금','토'].map(d=>`<div class="cal-cell hd">${d}</div>`).join('');
+  for (let i=0; i<first.getDay(); i++) html += `<div class="cal-cell"></div>`;
+
+  for (let d=1; d<=last.getDate(); d++) {
+    const dt = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dayEntries = entries.filter(e=>e.date===dt);
+    const isToday = dt===todayStr;
+    if (dayEntries.length) {
+      const lastEntry = dayEntries[0];
+      const mood = MOODS.find(m=>m.id===lastEntry.mood);
+      html += `<div class="cal-cell has-data ${isToday?'today':''}"
+        onclick="showCalDay('${dt}')" title="${mood?.label||''}">${mood?.emoji||'😐'}</div>`;
+    } else {
+      html += `<div class="cal-cell ${isToday?'today':''}">${d}</div>`;
+    }
+  }
+  document.getElementById('calGrid').innerHTML = html;
+  document.getElementById('calDetail').innerHTML = '';
+}
+
+function changeMonth(dir) {
+  calMonth.setMonth(calMonth.getMonth()+dir);
+  renderCalendar();
+}
+
+function showCalDay(dt) {
+  const dayEntries = entries.filter(e=>e.date===dt);
+  if (!dayEntries.length) return;
+  const d = new Date(dt);
+  const label = d.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});
+  document.getElementById('calDetail').innerHTML = `
+    <div class="sec" style="margin-top:12px">${label}</div>
+    ${dayEntries.map(e=>renderCard(e,false)).join('')}`;
+  document.getElementById('calDetail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ──────────────────────────────────────────────────────────
+// PANEL SWITCHING
+// ──────────────────────────────────────────────────────────
+function showPanel(name, tabEl, navEl) {
+  activePanel = name;
+  ['log','history','analysis','calendar'].forEach(p => {
+    document.getElementById('panel-'+p).style.display = p===name?'':'none';
+  });
+  if (tabEl) {
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    tabEl.classList.add('active');
+  }
+  if (navEl) {
+    document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+    navEl.classList.add('active');
+  }
+  if (name==='history') renderHistory();
+  else if (name==='analysis') renderAnalysis();
+  else if (name==='calendar') renderCalendar();
+}
+
+function renderAll() {
+  if (activePanel==='history') renderHistory();
+  else if (activePanel==='analysis') renderAnalysis();
+  else if (activePanel==='calendar') renderCalendar();
+}
+
+// ──────────────────────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────────────────────
+initMoodGrid();
+initEmoGrid();
+initActGrid();
+resetTheme();
+</script>
+</body>
+</html>
